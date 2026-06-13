@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Katale - Game Tebak Kata</title>
+    <style>
+        :root {
+            --color-correct: #6aaa64;
+            --color-present: #c9b458;
+            --color-absent: #787c7e;
+            --color-border: #d3d6da;
+            --background: #ffffff;
+            --text-color: #212121;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--background);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            height: 100vh;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 1px solid var(--color-border);
+            width: 100%;
+            max-width: 500px;
+            padding-bottom: 10px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            letter-spacing: 2px;
+        }
+
+        /* Grid Game */
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            width: 100%;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-rows: repeat(5, 1fr);
+            gap: 5px;
+            width: 100%;
+            max-width: 330px;
+            aspect-ratio: 1 / 1;
+            margin-bottom: 20px;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 5px;
+        }
+
+        .tile {
+            border: 2px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            user-select: none;
+            transition: transform 0.1s ease;
+        }
+
+        /* Animasi saat huruf dimasukkan */
+        .tile.pop {
+            transform: scale(1.1);
+            border-color: #565758;
+        }
+
+        /* Kelas Warna State */
+        .tile.correct {
+            background-color: var(--color-correct);
+            border-color: var(--color-correct);
+            color: white;
+        }
+        .tile.present {
+            background-color: var(--color-present);
+            border-color: var(--color-present);
+            color: white;
+        }
+        .tile.absent {
+            background-color: var(--color-absent);
+            border-color: var(--color-absent);
+            color: white;
+        }
+
+        /* Area Input dan Kontrol */
+        .controls {
+            width: 100%;
+            max-width: 330px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.2rem;
+            text-align: center;
+            text-transform: uppercase;
+            border: 2px solid var(--color-border);
+            border-radius: 4px;
+            outline: none;
+            letter-spacing: 3px;
+        }
+
+        input:focus {
+            border-color: #565758;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            background-color: #565758;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #3a3a3a;
+        }
+
+        #message {
+            margin-top: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            min-height: 24px;
+            text-align: center;
+        }
+
+        .info {
+            font-size: 0.9rem;
+            color: #787c7e;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>KATALE</h1>
+        <p class="info">Tebak kata 5 huruf dalam 5 kesempatan</p>
+    </header>
+
+    <div id="game-container">
+        <div id="grid"></div>
+        
+        <div class="controls">
+            <input type="text" id="guess-input" maxlength="5" placeholder="KETIK..." autocomplete="off">
+            <button id="submit-btn">TEBAK</button>
+            <button id="reset-btn" style="display: none; background-color: var(--color-correct);">MAIN LAGI</button>
+            <div id="message"></div>
+        </div>
+    </div>
+
+    <script>
+        // Daftar kata target (bisa ditambah sesuai kebutuhan)
+        const wordList = ["LAMPU", "POHON", "RUMAH", "GAJAH", "BUKAN", "KAPAL", "DUNIA", "HUTAN", "SURAT", "MAKAN"];
+        
+        let targetWord = "";
+        let currentAttempts = 0;
+        const maxAttempts = 5;
+        let gameOver = false;
+
+        const gridElement = document.getElementById("grid");
+        const inputElement = document.getElementById("guess-input");
+        const submitBtn = document.getElementById("submit-btn");
+        const resetBtn = document.getElementById("reset-btn");
+        const messageElement = document.getElementById("message");
+
+        // Inisialisasi Game
+        function initGame() {
+            // Pilih kata acak
+            targetWord = wordList[Math.floor(Math.random() * wordList.length)];
+            currentAttempts = 0;
+            gameOver = false;
+            
+            // Reset UI
+            gridElement.innerHTML = "";
+            inputElement.value = "";
+            inputElement.disabled = false;
+            inputElement.style.display = "block";
+            submitBtn.style.display = "block";
+            resetBtn.style.display = "none";
+            messageElement.textContent = `Kesempatan tersisa: ${maxAttempts}`;
+            messageElement.style.color = "var(--text-color)";
+
+            // Buat Grid 5x5
+            for (let i = 0; i < maxAttempts; i++) {
+                const row = document.createElement("div");
+                row.className = "row";
+                for (let j = 0; j < 5; j++) {
+                    const tile = document.createElement("div");
+                    tile.className = "tile";
+                    row.appendChild(tile);
+                }
+                gridElement.appendChild(row);
+            }
+            inputElement.focus();
+        }
+
+        // Efek visual saat mengetik
+        inputElement.addEventListener("input", (e) => {
+            const guess = e.target.value.toUpperCase();
+            const currentRow = gridElement.children[currentAttempts];
+            const tiles = currentRow.children;
+
+            // Update huruf di grid saat user mengetik secara real-time
+            for (let i = 0; i < 5; i++) {
+                if (guess[i]) {
+                    if (tiles[i].textContent !== guess[i]) {
+                        tiles[i].textContent = guess[i];
+                        tiles[i].classList.add("pop");
+                    }
+                } else {
+                    tiles[i].textContent = "";
+                    tiles[i].classList.remove("pop");
+                }
+            }
+        });
+
+        // Logika Utama Pengecekan Kata
+        function checkGuess() {
+            if (gameOver) return;
+
+            const guess = inputElement.value.toUpperCase();
+
+            // Validasi input harus 5 huruf
+            if (guess.length !== 5) {
+                alert("Kata harus berisi 5 huruf!");
+                return;
+            }
+
+            const currentRow = gridElement.children[currentAttempts];
+            const tiles = currentRow.children;
+
+            // Logika Handle Duplicate Letters (Sama seperti Wordle asli)
+            const targetLetterCount = {};
+            // 1. Hitung frekuensi setiap huruf di kata target
+            for (let char of targetWord) {
+                targetLetterCount[char] = (targetLetterCount[char] || 0) + 1;
+            }
+
+            const styles = Array(5).fill("absent");
+
+            // Pas pertama: Cari yang benar mutlak (Hijau / Correct)
+            for (let i = 0; i < 5; i++) {
+                if (guess[i] === targetWord[i]) {
+                    styles[i] = "correct";
+                    targetLetterCount[guess[i]]--;
+                }
+            }
+
+            // Pas kedua: Cari yang ada tapi salah posisi (Kuning / Present)
+            for (let i = 0; i < 5; i++) {
+                if (styles[i] !== "correct") {
+                    if (targetLetterCount[guess[i]] > 0) {
+                        styles[i] = "present";
+                        targetLetterCount[guess[i]]--;
+                    }
+                }
+            }
+
+            // Aplikasikan kelas warna ke grid
+            for (let i = 0; i < 5; i++) {
+                tiles[i].classList.remove("pop");
+                tiles[i].classList.add(styles[i]);
+            }
+
+            currentAttempts++;
+            inputElement.value = "";
+
+            // Cek Status Menang / Kalah
+            if (guess === targetWord) {
+                endGame(true, `Selamat! Anda Menang dalam ${currentAttempts} percobaan! 🎉`);
+            } else if (currentAttempts >= maxAttempts) {
+                endGame(false, `Game Over! Kata yang benar adalah: ${targetWord} 😢`);
+            } else {
+                messageElement.textContent = `Kesempatan tersisa: ${maxAttempts - currentAttempts}`;
+            }
+        }
+
+        function endGame(isWin, msg) {
+            gameOver = true;
+            messageElement.textContent = msg;
+            messageElement.style.color = isWin ? "var(--color-correct)" : "red";
+            inputElement.disabled = true;
+            inputElement.style.display = "none";
+            submitBtn.style.display = "none";
+            resetBtn.style.display = "block";
+        }
+
+        // Event Listener
+        submitBtn.addEventListener("click", checkGuess);
+        
+        inputElement.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                checkGuess();
+            }
+        });
+
+        resetBtn.addEventListener("click", initGame);
+
+        // Jalankan game pertama kali
+        initGame();
+    </script>
+</body>
+</html>
